@@ -318,8 +318,9 @@ export async function handleLibrary(req: Request, env: LibEnv, ctx: ExecutionCon
   }
   if (p.startsWith("/courier/")) return courier(req, env, p); // its own key, never SERVER_KEY
   const auth = req.headers.get("authorization") || "";
-  // ?key= only on /add (iOS Shortcut, bookmarklet). A key in a URL lands in history and logs.
-  const key = p === "/add" ? url.searchParams.get("key") || "" : "";
+  // ?key= only where a header is impossible: /add (iOS Shortcut, bookmarklet) and
+  // /mcp (a Claude custom connector is a bare URL). A key in a URL lands in history and logs.
+  const key = p === "/add" || p === "/mcp" ? url.searchParams.get("key") || "" : "";
   if (!env.SERVER_KEY || (auth !== `Bearer ${env.SERVER_KEY}` && key !== env.SERVER_KEY)) return json({ error: "unauthorized" }, 401);
 
   if (p === "/mcp") return mcp(req, env, ctx);
