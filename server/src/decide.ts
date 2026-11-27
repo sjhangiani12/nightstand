@@ -20,13 +20,7 @@ export async function decide(key: string, input: unknown, questions: ChoiceQuest
     const chunk = questions.slice(i, i + MAX_Q);
     const body: Record<string, unknown> = { model: MODEL, input, questions: chunk };
     if (cacheKey) body.prompt_cache_key = cacheKey.slice(0, 64); // later chunks reuse the same input
-    const r = await fetch(URL_, {
-      method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!r.ok) throw new Error(`decisions API HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`);
-    const j = (await r.json()) as any;
+    const j = await post(key, body);
     out.calls++;
     out.inputTokens += j.usage?.input_tokens || 0;
     out.cachedTokens += j.usage?.input_tokens_details?.cached_tokens || 0;
@@ -40,6 +34,27 @@ export async function decide(key: string, input: unknown, questions: ChoiceQuest
     }
   }
   return out;
+}
+
+// A 429 for "tokens per minute" clears within a minute: wait the time the API
+// asks for and try again (up to 3 times). A request bigger than the whole
+// per-minute limit can never pass, so that one fails at once.
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function post(key: string, body: unknown): Promise<any> {
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch(URL_, {
+      method: "POST",
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (r.ok) return r.json();
+    const text = await r.text();
+    const tooBig = /Request too large/i.test(text);
+    if (r.status !== 429 || tooBig || attempt >= 3) throw new Error(`decisions API HTTP ${r.status}: ${text.slice(0, 300)}`);
+    const hint = /try again in ([\d.]+)(ms|s)/i.exec(text);
+    const wait = Number(r.headers.get("retry-after")) * 1000 || (hint ? Number(hint[1]) * (hint[2] === "ms" ? 1 : 1000) : 0) || 4000 * (attempt + 1);
+    await sleep(Math.min(20_000, wait + 250));
+  }
 }
 
 export function cost(tokens: number): string {

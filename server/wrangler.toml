@@ -8,6 +8,11 @@ TIMEZONE = "America/New_York"
 # Wake rule. The Kindle shows these; the server only reports the first meeting.
 LEAD_MINUTES = "75"
 
+# PDFs: MuPDF draws every chart, which needs more CPU time than the Free
+# plan gives (10 ms). Turn this on with the Workers Paid plan.
+# [limits]
+# cpu_ms = 120000
+
 [observability]
 enabled = true
 
@@ -20,7 +25,8 @@ enabled = true
 #   OWNER_EMAILS         my addresses, comma separated (to spot declined events)
 #   HOME_LAT, HOME_LON   home coordinates, for the weather (kept as secrets)
 #   ICS_URLS             secret iCal addresses, comma separated (instead of Google)
-#   ANTHROPIC_API_KEY    calendar filter fallback, optional
+#   ANTHROPIC_API_KEY    article abstracts; calendar filter fallback; PDF figure finder if no xAI key
+#   XAI_API_KEY          Grok: finds the charts on PDF pages (optional; XAI_MODEL picks the model)
 
 # EPUB files
 [[r2_buckets]]

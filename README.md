@@ -399,3 +399,9 @@ shots/            Screenshots from a real Kindle (1072 × 1448)
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+One exception: `server/src/vendor/mupdf/` is [MuPDF](https://mupdf.com) by Artifex, under the
+[AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html). The server bundles it for PDF articles,
+so a server you deploy from this repo is covered by the AGPL. If you run a changed version for
+other people, you must offer them its source. To stay under MIT only, remove `pdf.ts`,
+`figures.ts` and the vendor folder.

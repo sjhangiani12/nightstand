@@ -17,16 +17,21 @@
 //   GET  /courier/jobs        (COURIER_KEY) books waiting for Shelfmark
 //   POST /courier/jobs/:id/file   (COURIER_KEY) upload the EPUB for a job
 //   POST /courier/jobs/:id/fail   (COURIER_KEY) {reason}
+import { writeAbstract } from "./abstract";
 import { convert, type Log } from "./articles";
+import { isPdf } from "./pdf";
 import { buildEpub } from "./epub";
 import { findBook, fetchEpub, checkEpub, type Source, type Option } from "./books";
 
 export interface LibEnv {
+  ANTHROPIC_API_KEY?: string;
   DB: D1Database;
   BOOKS: R2Bucket;
   SERVER_KEY: string;
   OPENAI_API_KEY?: string;
   COURIER_KEY?: string;
+  XAI_API_KEY?: string;  // Grok: finds the charts in PDFs (else Claude, else a local rule)
+  XAI_MODEL?: string;
 }
 
 const now = () => Date.now();
@@ -48,20 +53,27 @@ function logger(env: LibEnv, itemId: string | null): Log {
 
 /* ---------------- pipeline ---------------- */
 
-export async function addItem(env: LibEnv, input: { url?: string; html?: string; text?: string; title?: string }): Promise<string> {
+export async function addItem(env: LibEnv, input: { url?: string; html?: string; text?: string; title?: string; pdf?: unknown }): Promise<string> {
   const id = newId();
   await env.DB.prepare("INSERT INTO items (id, kind, status, source_url, title, created_at) VALUES (?, 'article', 'queued', ?, ?, ?)")
     .bind(id, input.url || null, input.title || null, now()).run();
-  await logger(env, id)("info", `queued: ${input.url || (input.html ? "posted html" : "posted text")}`);
+  await logger(env, id)("info", `queued: ${input.pdf ? `posted PDF${input.url ? ` (${input.url})` : ""}` : input.url || (input.html ? "posted html" : "posted text")}`);
   return id;
 }
 
-export async function processItem(env: LibEnv, id: string, input: { url?: string; html?: string; text?: string; title?: string }) {
+export async function processItem(env: LibEnv, id: string, input: { url?: string; html?: string; text?: string; title?: string; pdf?: Uint8Array }) {
   const log = logger(env, id);
   const t0 = now();
   await env.DB.prepare("UPDATE items SET status='processing', error=NULL WHERE id=?").bind(id).run();
   try {
-    const a = await convert(input, log, { openaiKey: env.OPENAI_API_KEY });
+    const a = await convert(input, log, {
+      openaiKey: env.OPENAI_API_KEY,
+      figures: { xai: env.XAI_API_KEY, xaiModel: env.XAI_MODEL, anthropic: env.ANTHROPIC_API_KEY },
+    });
+    if (env.ANTHROPIC_API_KEY) {
+      try { a.abstract = await writeAbstract(env.ANTHROPIC_API_KEY, a, log); }
+      catch (e) { await log("warn", `abstract skipped (${String(e).slice(0, 200)})`); }
+    }
     const epub = buildEpub(a, id);
     const key = `articles/${id}.epub`;
     await env.BOOKS.put(key, epub, { httpMetadata: { contentType: "application/epub+zip" } });
@@ -306,7 +318,8 @@ export async function handleLibrary(req: Request, env: LibEnv, ctx: ExecutionCon
   }
   if (p.startsWith("/courier/")) return courier(req, env, p); // its own key, never SERVER_KEY
   const auth = req.headers.get("authorization") || "";
-  const key = url.searchParams.get("key") || "";
+  // ?key= only on /add (iOS Shortcut, bookmarklet). A key in a URL lands in history and logs.
+  const key = p === "/add" ? url.searchParams.get("key") || "" : "";
   if (!env.SERVER_KEY || (auth !== `Bearer ${env.SERVER_KEY}` && key !== env.SERVER_KEY)) return json({ error: "unauthorized" }, 401);
 
   if (p === "/mcp") return mcp(req, env, ctx);
@@ -317,6 +330,17 @@ export async function handleLibrary(req: Request, env: LibEnv, ctx: ExecutionCon
     const id = await addItem(env, { url: target });
     ctx.waitUntil(processItem(env, id, { url: target }));
     return new Response(`Sent to Nightstand. It arrives on the Kindle at its next sync.\n\nid: ${id}`, { headers: { "content-type": "text/plain" } });
+  }
+
+  // A PDF file as the body: POST /articles?title=…&url=…  (content-type: application/pdf)
+  if (p === "/articles" && req.method === "POST" && /pdf|octet-stream/i.test(req.headers.get("content-type") || "")) {
+    const pdf = new Uint8Array(await req.arrayBuffer());
+    if (!isPdf(pdf)) return json({ error: "the body is not a PDF" }, 400);
+    const input = { pdf, url: url.searchParams.get("url") || undefined, title: url.searchParams.get("title") || undefined };
+    const id = await addItem(env, input);
+    await env.BOOKS.put(`uploads/${id}.pdf`, pdf, { httpMetadata: { contentType: "application/pdf" } }); // kept for retry
+    ctx.waitUntil(processItem(env, id, input));
+    return json({ id, status: "queued", check: `/articles/${id}` }, 202);
   }
 
   if (p === "/articles" && req.method === "POST") {
@@ -363,7 +387,12 @@ export async function handleLibrary(req: Request, env: LibEnv, ctx: ExecutionCon
       return new Response(obj.body, { headers: { "content-type": "application/epub+zip", "content-length": String(obj.size) } });
     }
     if (m[3] === "retry" && req.method === "POST") {
-      const item: any = await env.DB.prepare("SELECT source_url FROM items WHERE id=?").bind(id).first();
+      const item: any = await env.DB.prepare("SELECT source_url, title FROM items WHERE id=?").bind(id).first();
+      const kept = await env.BOOKS.get(`uploads/${id}.pdf`);
+      if (kept) {
+        ctx.waitUntil(processItem(env, id, { pdf: new Uint8Array(await kept.arrayBuffer()), url: item?.source_url || undefined }));
+        return json({ id, status: "queued" }, 202);
+      }
       if (!item?.source_url) return json({ error: "nothing to retry (posted html/text is not kept)" }, 400);
       ctx.waitUntil(processItem(env, id, { url: item.source_url }));
       return json({ id, status: "queued" }, 202);

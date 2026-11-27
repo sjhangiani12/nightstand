@@ -15,7 +15,22 @@ respond() {
 
 read -r method target proto
 target=$(printf '%s' "$target" | tr -d '\r')
-while read -r h; do h=$(printf '%s' "$h" | tr -d '\r'); [ -z "$h" ] && break; done
+from=""
+while read -r h; do
+    h=$(printf '%s' "$h" | tr -d '\r'); [ -z "$h" ] && break
+    case "$h" in [Oo]rigin:*|[Rr]eferer:*) from="$from ${h#*: }" ;; esac
+done
+# Only the Nightstand app (file://, app://) and the pages it serves may call
+# the helper. A web page in the Kindle browser could otherwise switch the
+# lights or set alarms with a plain <img src>.
+for f in $from; do
+    case "$f" in
+        http://127.0.0.1:8765|http://127.0.0.1:8765/*) ;;
+        http:*|https:*)
+            printf 'HTTP/1.0 403 Forbidden\r\nContent-Length: 9\r\nConnection: close\r\n\r\nforbidden'
+            exit 0 ;;
+    esac
+done
 path=${target%%\?*}
 query=""
 case "$target" in *\?*) query=${target#*\?} ;; esac
@@ -234,6 +249,9 @@ $(cat $AL)" ;;
     /lib/progress)
         id=$(q id); pr=$(q p); loc=$(q loc)
         case "$id" in ''|*[!a-z0-9]*) respond "error=bad-id"; exit 0 ;; esac
+        case "$pr" in ''|*[!0-9.]*) respond "error=bad-progress"; exit 0 ;; esac
+        # loc arrives percent-encoded (encodeURIComponent), so no quotes or spaces.
+        case "$loc" in *[!A-Za-z0-9%._~!\'\(\)*-]*) respond "error=bad-location"; exit 0 ;; esac
         mkdir -p $STATE/progress
         printf '%s %s %s\n' "$pr" "$loc" "$(date -u +%s)" > $STATE/progress/$id
         respond "ok"

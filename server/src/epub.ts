@@ -21,6 +21,9 @@ a { color: #000; }
 .titlepage { margin-top: 30%; }
 .kicker { font-family: sans-serif; font-size: 0.75em; letter-spacing: 0.08em; text-transform: uppercase; }
 .meta { font-family: sans-serif; font-size: 0.85em; margin-top: 1.2em; }
+.abstract { margin: 0 0 1.6em; padding: 0.7em 0 0.8em; border-top: 1px solid #000; border-bottom: 1px solid #000; }
+.abstract p { margin: 0; font-size: 0.92em; line-height: 1.45; }
+.abstract p.abstract-label { font-family: sans-serif; font-size: 0.7em; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.4em; }
 .source { font-family: sans-serif; font-size: 0.75em; margin-top: 2em; word-break: break-all; }
 `;
 
@@ -39,7 +42,8 @@ export function buildEpub(a: Article, id: string): Uint8Array {
 
   const title = page(a.title, `<div class="titlepage"><p class="kicker">${esc(a.site || "Article")}</p><h1>${esc(a.title)}</h1>` +
     `<p class="meta">${metaLine}</p>${a.excerpt ? `<p class="meta"><em>${esc(a.excerpt)}</em></p>` : ""}</div>`);
-  const text = page(a.title, `<h1 id="start">${esc(a.title)}</h1>${a.xhtml}` +
+  const abstract = a.abstract ? `<div class="abstract"><p class="abstract-label">Abstract</p><p>${esc(a.abstract)}</p></div>` : "";
+  const text = page(a.title, `<h1 id="start">${esc(a.title)}</h1>${abstract}${a.xhtml}` +
     (a.url ? `<p class="source">Source: <a href="${esc(a.url)}">${esc(a.url)}</a></p>` : ""));
 
   const navItems = [`<li><a href="text.xhtml#start">${esc(a.title)}</a></li>`]

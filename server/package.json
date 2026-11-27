@@ -12,7 +12,8 @@
     "@mozilla/readability": "^0.6.0",
     "fflate": "^0.8.3",
     "ical.js": "^2.2.1",
-    "linkedom": "^0.18.15"
+    "linkedom": "^0.18.15",
+    "mupdf": "^1.28.6"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261107.1",

@@ -3,6 +3,8 @@
 import { parseHTML } from "linkedom";
 import { Readability } from "@mozilla/readability";
 import { decide, cost, type ChoiceQuestion } from "./decide";
+import { convertPdf, isPdf } from "./pdf";
+import type { FigureKeys } from "./figures";
 
 export interface Img { name: string; type: string; data: Uint8Array }
 export interface Heading { id: string; level: number; text: string }
@@ -19,6 +21,7 @@ export interface Article {
   cover: Img | null;  // the page's share image, as the book cover
   words: number;
   minutes: number;
+  abstract?: string;  // one-paragraph summary for the top (abstract.ts)
 }
 
 export type Log = (level: "info" | "warn" | "error", msg: string) => Promise<void>;
@@ -27,20 +30,28 @@ const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15
 const MAX_IMAGES = 25;
 const MAX_IMAGE_BYTES = 2_500_000;
 
-export async function fetchPage(url: string, log: Log): Promise<string> {
+// A web page as text, or a PDF as bytes.
+export async function fetchPage(url: string, log: Log): Promise<{ html?: string; pdf?: Uint8Array }> {
   const r = await fetch(url, {
-    headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", "accept-language": "en-US,en;q=0.9" },
+    headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml;q=0.9,application/pdf;q=0.8,*/*;q=0.7", "accept-language": "en-US,en;q=0.9" },
     redirect: "follow",
   });
   await log("info", `fetched ${url} -> HTTP ${r.status}, ${r.headers.get("content-type") || "?"}`);
   if (!r.ok) throw new Error(`the page returned HTTP ${r.status}`);
   const type = r.headers.get("content-type") || "";
+  if (/pdf|octet-stream/i.test(type) || /\.pdf($|[?#])/i.test(url)) {
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    if (isPdf(bytes)) return { pdf: bytes };
+    if (!/html|xml/i.test(type)) throw new Error(`not a web page or a PDF (${type})`);
+    return { html: new TextDecoder().decode(bytes) };
+  }
   if (!/html|xml/i.test(type)) throw new Error(`not a web page (${type})`);
-  return await r.text();
+  return { html: await r.text() };
 }
 
-export async function convert(input: { url?: string; html?: string; text?: string; title?: string }, log: Log, opts: { openaiKey?: string } = {}): Promise<Article> {
+export async function convert(input: { url?: string; html?: string; text?: string; title?: string; pdf?: Uint8Array }, log: Log, opts: { openaiKey?: string; figures?: FigureKeys } = {}): Promise<Article> {
   const url = input.url || "";
+  if (input.pdf) return convertPdf(input.pdf, input, log, opts.figures || {});
   let html = input.html || "";
   if (!html && input.text) {
     html = `<html><head><title>${esc(input.title || "Untitled")}</title></head><body><article>${input.text
@@ -50,7 +61,9 @@ export async function convert(input: { url?: string; html?: string; text?: strin
   if (!html && url) html = await substack(url, log);
   if (!html) {
     if (!url) throw new Error("send a url, html or text");
-    html = await fetchPage(url, log);
+    const got = await fetchPage(url, log);
+    if (got.pdf) return convertPdf(got.pdf, input, log, opts.figures || {});
+    html = got.html!;
   } else if (input.html) {
     await log("info", `converting posted html (${html.length} chars)`);
   }

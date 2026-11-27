@@ -52,7 +52,7 @@
       if (window.kindle && kindle.messaging && kindle.messaging.sendMessage) {
         kindle.messaging.sendMessage("com.lab126.chromebar", "configureChrome", {
           appId: "com.nightstand.app",
-          titleBar: { clientParams: { handleTap: "ignore" } }
+          titleBar: { clientParams: { handleTap: "default" } } // top-edge tap opens the Kindle toolbar: a Home that works even if we hang
         });
       }
     } catch (e) {}
@@ -991,6 +991,21 @@
     }, 60);
   }
   window.nsRepaint = repaintAll;
+
+  // Coming back from another app (Amazon's reader, the store, settings):
+  // the Kindle sends "go". Without a full redraw the page can stay blank.
+  try {
+    if (window.kindle && kindle.appmgr) {
+      kindle.appmgr.ongo = function () {
+        try { chrome(); } catch (e) {}
+        repaintAll();
+        setTimeout(repaintAll, 800);
+        setTimeout(function () { Device.helper("/flash"); }, 1500);
+        if (state.view === "home") { try { renderShelf(); renderHome(); } catch (e) {} }
+      };
+      kindle.appmgr.onpause = function () {};
+    }
+  } catch (e) {}
 
   // Room and speaker names come from the Kindle's config (helper /names).
   function applyNames() {

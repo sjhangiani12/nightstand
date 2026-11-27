@@ -180,7 +180,9 @@ td { padding: 0; vertical-align: top; }
 
 /* Reader. Sizes set from JS (page box depends on the screen height). */
 #reader { background: #ffffff; }
-.r-page { position: absolute; left: 40px; top: 28px; overflow: hidden; }
+.r-page { position: absolute; left: 40px; top: 56px; overflow: hidden; }
+/* Always there, on every page: the way out never depends on the menu. */
+.r-exit { position: absolute; left: 0; top: 0; width: 170px; height: 52px; padding: 0 0 0 40px; text-align: left; font-size: 15px; color: #444444; background: #ffffff; border: 0; }
 .r-flow { position: absolute; left: 0; top: 0; font-family: Bookerly, Georgia, serif; line-height: 1.5; color: #000; }
 .r-flow p { margin: 0 0 0.8em; }
 .r-flow h1 { font-size: 1.55em; line-height: 1.15; margin: 0 0 0.5em; }
@@ -192,6 +194,9 @@ td { padding: 0; vertical-align: top; }
 .r-flow blockquote, .r-flow .aside { margin: 1em 0 1em 0.8em; padding-left: 0.7em; border-left: 2px solid #000; }
 .r-flow pre, .r-flow code { font-size: 0.8em; white-space: pre-wrap; }
 .r-flow a { color: #000; }
+.r-flow .abstract { margin: 0 0 1.4em; padding: 0.6em 0 0.7em; border-top: 1px solid #000; border-bottom: 1px solid #000; }
+.r-flow .abstract p { margin: 0; font-size: 0.92em; line-height: 1.45; }
+.r-flow .abstract p.abstract-label { font-family: "Amazon Ember", sans-serif; font-size: 0.68em; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.4em; }
 .r-flow .titlepage { margin-top: 30%; }
 .r-flow .kicker, .r-flow .meta, .r-flow .source { font-family: "Amazon Ember", sans-serif; font-size: 0.7em; }
 .r-flow .kicker { letter-spacing: 0.1em; text-transform: uppercase; }
@@ -207,7 +212,9 @@ td { padding: 0; vertical-align: top; }
 .r-tools .chip { height: 52px; font-size: 18px; }
 #r-menupos { margin-top: 10px; }
 .r-toc { position: absolute; left: 0; top: 0; width: 618px; height: 100%; background: #ffffff; }
-.r-toc-list { position: absolute; top: 84px; left: 36px; width: 546px; bottom: 20px; overflow: auto; }
+.r-toc-list { position: absolute; top: 84px; left: 36px; width: 546px; bottom: 84px; overflow: hidden; }
+.r-toc-list button.now { font-weight: 700; }
+.r-chapters { margin-bottom: 10px; }
 .r-toc-list button { display: block; width: 100%; text-align: left; min-height: 48px; border-bottom: 1px solid #bbbbbb; font-size: 16px; padding: 8px 0; }
 .r-toc-list button.sub { padding-left: 20px; font-size: 14px; }
 .cover-btn { display: block; width: 100%; text-align: left; }

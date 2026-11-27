@@ -171,6 +171,7 @@
 
 <!-- 7 · Reader -->
 <div id="reader" class="view hidden">
+  <button type="button" class="r-exit" id="r-exit">← Home</button>
   <div class="r-page" id="r-page"><div class="r-flow" id="r-flow"></div></div>
   <div class="r-foot" id="r-foot"><span id="r-pos"></span><span class="r-left" id="r-left"></span></div>
   <div class="r-menu hidden" id="r-menu">
@@ -179,6 +180,10 @@
       <td class="r r-title" id="r-title"></td>
     </tr></table>
     <div class="r-bottom">
+      <table class="r-tools r-chapters"><tr>
+        <td colspan="2"><button type="button" class="chip" id="r-chprev">‹ Chapter</button></td>
+        <td colspan="2"><button type="button" class="chip" id="r-chnext">Chapter ›</button></td>
+      </tr></table>
       <table class="r-tools"><tr>
         <td><button type="button" class="chip" id="r-smaller" aria-label="Smaller text">A−</button></td>
         <td><button type="button" class="chip" id="r-bigger" aria-label="Larger text">A+</button></td>
@@ -193,6 +198,11 @@
       <td class="c eyebrow strong">Contents</td><td></td>
     </tr></table>
     <div class="r-toc-list" id="r-toc-list"></div>
+    <table class="lib-pager" id="r-toc-pager"><tr>
+      <td><button type="button" class="chip" id="r-toc-prev">‹ Prev</button></td>
+      <td class="c small" id="r-toc-page"></td>
+      <td class="r"><button type="button" class="chip" id="r-toc-next">Next ›</button></td>
+    </tr></table>
   </div>
 </div>
 
